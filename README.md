@@ -17,6 +17,17 @@ TISO 是面向中国大陆城市的**反向交通可达性分析工具**。在�
 
 ## 快速开始
 
+### 桌面版
+
+从 [GitHub Releases](https://github.com/JustinWCola/TISO/releases) 下载对应平台的 x64 安装包。
+
+- **Windows** · 运行 `*-setup.exe`，安装后从开始菜单打开 TISO。
+- **Linux** · 在 Ubuntu 或 Debian 上使用软件安装器打开 `.deb`，或运行 `sudo apt install ./TISO_版本_amd64.deb`，再从应用菜单打开 TISO。Linux 包使用 Ubuntu 22.04 构建。
+
+桌面版随包提供计算服务。在右上角的钥匙菜单配置高德凭据后即可使用高德底图和驾车分析。关闭窗口会保留后台定时任务，可从系统托盘或应用菜单重新打开。只有在托盘或窗口的「TISO」菜单选择「退出 TISO」才会停止本地服务。查询记录、设置和地铁缓存保存在用户数据目录，覆盖升级会继续使用同一份数据。
+
+### Docker Compose
+
 在装有 Docker Compose 的机器上运行以下命令。
 
 ```sh
@@ -77,6 +88,31 @@ npm run test:e2e
 ```
 
 端到端测试需要先启动 TISO。测试使用模拟数据，默认连接本机 8080 端口并使用 `/usr/bin/chromium`，可通过 `TISO_TEST_URL` 和 `CHROMIUM_PATH` 覆盖。
+
+### 构建和发布桌面版
+
+在目标系统上准备 Python 3.12、uv、Node.js 22、Rust stable 和 [Tauri 系统依赖](https://v2.tauri.app/start/prerequisites/)。下面三段命令分别从仓库根目录运行。
+
+```sh
+cd frontend
+npm ci
+npm run build
+```
+
+```sh
+cd backend
+uv run --locked --group desktop python -m scripts.build_desktop
+```
+
+```sh
+cd desktop
+npm ci
+npm run build -- --bundles nsis -- --locked
+```
+
+Linux 把最后一行的 `nsis` 改为 `deb`。产物位于 `desktop/src-tauri/target/release/bundle/`。
+
+在 GitHub Actions 手动运行 **Desktop** 可构建两个平台的试装包。正式发布时先更新 [桌面版本号](desktop/src-tauri/Cargo.toml) 和对应的 Cargo 锁文件，再推送匹配的版本标签，例如 `v0.1.0`。两端通过安装和离线启动检查后，工作流会把安装包发布到同一个 GitHub Release。发布构建无需高德 Key。
 
 <details>
 <summary>环境变量与部署细节</summary>

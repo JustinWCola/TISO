@@ -429,7 +429,8 @@ try {
     .getContext('2d').getImageData(115, 340, 1, 1).data[3] > 0)
   assert.equal(await legend.count(), 0)
   await sampleToggle.uncheck()
-  assert.equal(await alphaAt(115, 340), 0)
+  await configured.waitForFunction(() => document.querySelector('.amap canvas')
+    .getContext('2d').getImageData(115, 340, 1, 1).data[3] === 0)
   await configured.locator('#layers-toggle').click()
   await progress.evaluate(element => {
     const start = performance.now()

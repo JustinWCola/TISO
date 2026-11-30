@@ -1,0 +1,125 @@
+name: Desktop
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.package }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2022
+            package: windows-x64
+            bundle: nsis
+            extension: exe
+          - runner: ubuntu-22.04
+            package: linux-amd64
+            bundle: deb
+            extension: deb
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            desktop/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.9.18'
+
+      - name: Install Linux desktop dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev \
+            libdbus-1-dev dbus-x11 xvfb xauth
+
+      - name: Set up Rust
+        run: |
+          rustup update stable
+          rustup default stable
+
+      - name: Test backend
+        working-directory: backend
+        run: uv run --locked python -m pytest -q
+
+      - name: Test and build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      - name: Freeze desktop backend
+        working-directory: backend
+        run: uv run --locked --group desktop python -m scripts.build_desktop
+
+      - name: Build installer
+        working-directory: desktop
+        run: |
+          npm ci
+          npm run build -- --bundles ${{ matrix.bundle }} -- --locked
+
+      - name: Test installed Windows app
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installDir = Join-Path $env:RUNNER_TEMP 'tiso-installed'
+          $installer = Get-ChildItem desktop/src-tauri/target/release/bundle/nsis -Filter '*.exe' | Select-Object -First 1
+          $setup = Start-Process $installer.FullName -ArgumentList "/S /D=$installDir" -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Setup exited with $($setup.ExitCode)" }
+          $backend = Join-Path $installDir 'tiso-server/tiso-server.exe'
+          python desktop/smoke.py server $backend
+          if ($LASTEXITCODE -ne 0) { throw 'Installed backend smoke test failed' }
+          python desktop/smoke.py app (Join-Path $installDir 'tiso.exe')
+          if ($LASTEXITCODE -ne 0) { throw 'Installed desktop smoke test failed' }
+
+      - name: Test installed Linux app
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y "$PWD"/desktop/src-tauri/target/release/bundle/deb/*.deb
+          dpkg -L tiso | awk '/\/tiso-server\/tiso-server$/ { print; found=1 } END { if (!found) exit 1 }' > "$RUNNER_TEMP/tiso-server-path"
+          python desktop/smoke.py server "$(cat "$RUNNER_TEMP/tiso-server-path")"
+          dbus-run-session -- xvfb-run -a python desktop/smoke.py app /usr/bin/tiso
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: tiso-${{ matrix.package }}
+          path: desktop/src-tauri/target/release/bundle/${{ matrix.bundle }}/*.${{ matrix.extension }}
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: tiso-*
+          path: installers
+          merge-multiple: true
+      - name: Publish both installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --verify-tag --generate-notes installers/*.exe installers/*.deb

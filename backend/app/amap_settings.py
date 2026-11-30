@@ -65,9 +65,10 @@ def store_settings(settings: AmapSettings) -> None:
     path = settings_path()
     if path is None:
         return
-    with NamedTemporaryFile(dir=path.parent, delete=False) as file:
-        temp = Path(file.name)
-        try:
+    file = NamedTemporaryFile(dir=path.parent, delete=False)
+    temp = Path(file.name)
+    try:
+        with file:
             file.write(json.dumps({
                 "js_key": settings.js_key,
                 "js_security_code": settings.js_security_code.get_secret_value(),
@@ -75,9 +76,9 @@ def store_settings(settings: AmapSettings) -> None:
             }).encode())
             file.flush()
             os.fsync(file.fileno())
-            temp.replace(path)
-        finally:
-            temp.unlink(missing_ok=True)
+        temp.replace(path)
+    finally:
+        temp.unlink(missing_ok=True)
 
 
 def local_origin(request: Request) -> str:

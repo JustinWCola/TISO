@@ -1,6 +1,7 @@
 import asyncio
 import json
 import math
+import os
 import stat
 from datetime import UTC, datetime
 
@@ -102,7 +103,8 @@ def test_local_amap_settings_persist_and_proxy_keeps_credentials_private(monkeyp
         public = {"js_key": keys["js_key"], "routing_configured": True, "web_service_saved": True}
         assert response.json() == public
         assert client.get("/api/v1/capabilities").json()["providers"] == ["amap"]
-        assert stat.S_IMODE(saved.stat().st_mode) == 0o600
+        if os.name == "posix":
+            assert stat.S_IMODE(saved.stat().st_mode) == 0o600
 
     with TestClient(app, base_url=origin) as client:
         assert client.get(url).json() == public

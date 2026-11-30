@@ -10,3 +10,8 @@ dist/
 
 /docs/
 /AGENTS.md
+
+/desktop/src-tauri/target/
+/desktop/src-tauri/gen/
+/desktop/src-tauri/tiso-server/
+/desktop/build/

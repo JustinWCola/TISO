@@ -25,15 +25,16 @@ def network_bytes(network: MetroNetwork) -> bytes:
 def save_network(directory: Path, network: MetroNetwork) -> None:
     directory.mkdir(parents=True, exist_ok=True)
     destination = directory / f"{network.city_id}.json.gz"
-    with NamedTemporaryFile(dir=directory, delete=False) as temporary:
-        path = Path(temporary.name)
-        try:
+    temporary = NamedTemporaryFile(dir=directory, delete=False)
+    path = Path(temporary.name)
+    try:
+        with temporary:
             temporary.write(network_bytes(network))
             temporary.flush()
             os.fsync(temporary.fileno())
-            path.replace(destination)
-        finally:
-            path.unlink(missing_ok=True)
+        path.replace(destination)
+    finally:
+        path.unlink(missing_ok=True)
 
 
 class MetroStore:
