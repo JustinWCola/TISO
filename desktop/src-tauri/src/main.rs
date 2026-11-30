@@ -8,8 +8,10 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
+#[cfg(target_os = "linux")]
+use tauri::menu::Submenu;
 use tauri::{
-    menu::{Menu, MenuItem, Submenu},
+    menu::{Menu, MenuItem},
     path::BaseDirectory,
     tray::TrayIconBuilder,
     webview::PageLoadEvent,
@@ -17,6 +19,8 @@ use tauri::{
 };
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use tauri_plugin_opener::OpenerExt;
+
+const TRAY_ID: &str = "tiso-tray";
 
 struct Backend(Child);
 
@@ -79,7 +83,7 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "打开 TISO", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "退出 TISO", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &quit])?;
-    TrayIconBuilder::new()
+    TrayIconBuilder::with_id(TRAY_ID)
         .icon(app.default_window_icon().unwrap().clone())
         .tooltip("TISO")
         .menu(&menu)
@@ -112,7 +116,10 @@ fn open_window(app: &AppHandle, port: u16, smoke_test: bool) -> tauri::Result<()
     if smoke_test {
         window = window.on_page_load(move |webview, payload| {
             if payload.event() == PageLoadEvent::Finished && payload.url() == &origin {
-                webview.app_handle().exit(0);
+                let expected_menu = cfg!(target_os = "linux");
+                webview
+                    .app_handle()
+                    .exit(i32::from(webview.menu().is_some() != expected_menu));
             }
         });
     }
@@ -138,9 +145,12 @@ fn main() {
             _ => {}
         })
         .setup(move |app| {
-            let quit = MenuItem::with_id(app, "quit", "退出 TISO", true, Some("Ctrl+Q"))?;
-            let menu = Submenu::with_items(app, "TISO", true, &[&quit])?;
-            app.set_menu(Menu::with_items(app, &[&menu])?)?;
+            #[cfg(target_os = "linux")]
+            {
+                let quit = MenuItem::with_id(app, "quit", "退出 TISO", true, Some("Ctrl+Q"))?;
+                let menu = Submenu::with_items(app, "TISO", true, &[&quit])?;
+                app.set_menu(Menu::with_items(app, &[&menu])?)?;
+            }
             let data_dir = match smoke_dir {
                 Some(path) => path,
                 None => app.path().app_local_data_dir()?,
@@ -182,8 +192,10 @@ fn main() {
         })
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_close();
-                let _ = window.hide();
+                if window.app_handle().tray_by_id(TRAY_ID).is_some() || window.menu().is_some() {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
             }
         })
         .build(tauri::generate_context!())
