@@ -79,6 +79,21 @@ jobs:
       - name: Build APK
         run: |
           npm ci --prefix desktop
+          # Avoid shared-runner throttling on the Maven Central plugin redirect.
+          gradle_dir="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$gradle_dir/init.d"
+          cat > "$gradle_dir/init.d/tiso-central.gradle" <<'GRADLE'
+          gradle.beforeSettings { settings ->
+              settings.pluginManagement.repositories {
+                  maven { url = uri('https://repo1.maven.org/maven2') }
+                  gradlePluginPortal()
+              }
+          }
+          gradle.beforeProject { project ->
+              project.buildscript.repositories.maven { url = uri('https://repo1.maven.org/maven2') }
+              project.repositories.maven { url = uri('https://repo1.maven.org/maven2') }
+          }
+          GRADLE
           if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_TYPE" == tag ]]; then
             bash desktop/build-android.sh
           else
