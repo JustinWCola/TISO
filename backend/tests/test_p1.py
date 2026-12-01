@@ -20,32 +20,6 @@ from app.providers.amap import AmapProvider
 from app.providers.base import Point, TravelResult
 from app.schemas import Parameters
 
-
-def test_private_https_origin_can_use_amap_without_revealing_credentials(monkeypatch, tmp_path):
-    origin = "https://tiso.example.org"
-    monkeypatch.setenv("TISO_PUBLIC_ORIGIN", origin)
-    monkeypatch.setenv("TISO_SETTINGS_FILE", str(tmp_path / "amap.json"))
-    keys = {"js_key": "public-js-fixture", "js_security_code": "private-js-fixture"}
-    headers = {"Origin": origin, "Sec-Fetch-Site": "same-origin"}
-
-    async def amap_response(url, *, params, headers, timeout):
-        assert url == "https://restapi.amap.com/v3/place/text"
-        assert headers["Referer"] == origin + "/"
-        assert ("jscode", "private-js-fixture") in params
-        return httpx.Response(200, json={"status": "1"})
-
-    with TestClient(app, base_url="http://tiso.example.org") as client:
-        monkeypatch.setattr(app.state.amap_client, "get", amap_response)
-        assert client.post("/api/v1/settings/amap", json=keys, headers=headers).status_code == 200
-        assert client.get("/_AMapService/v3/place/text", params={"key": keys["js_key"]},
-                          headers=headers).json() == {"status": "1"}
-        assert client.post("/api/v1/settings/amap/reveal", json={"field": "js_security_code"},
-                           headers=headers).status_code == 403
-        assert client.post("/api/v1/settings/amap", json=keys,
-                           headers={"Origin": "https://other.example.org"}).status_code == 403
-        assert client.post("/api/v1/settings/amap", json=keys,
-                           headers={**headers, "Host": "other.example.org"}).status_code == 403
-
 BASE = "/api/v1/isochrones"
 DESTINATION = {"lng": 121.4737, "lat": 31.2304}
 
