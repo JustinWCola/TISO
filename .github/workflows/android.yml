@@ -45,6 +45,8 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
 
       - name: Check release configuration
         if: github.event_name == 'push' && github.ref_type == 'tag'

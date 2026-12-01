@@ -12,4 +12,5 @@ icons="$(mktemp -d)"
 trap 'rm -rf "$icons"' EXIT
 "$tauri" icon ../assets/tiso-logo.svg --output "$icons"
 cp -a "$icons/android/." "$app_dir/src/main/res/"
+export CARGO_PROFILE_DEV_DEBUG="${CARGO_PROFILE_DEV_DEBUG:-0}"
 "$tauri" android build --ci --apk --target aarch64 x86_64 "$@" -- --locked
