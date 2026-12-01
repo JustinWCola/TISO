@@ -21,10 +21,12 @@ jobs:
             package: windows-x64
             bundle: nsis
             extension: exe
+            asset_suffix: windows-x64-setup
           - runner: ubuntu-22.04
             package: linux-amd64
             bundle: deb
             extension: deb
+            asset_suffix: linux-x64
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -99,11 +101,36 @@ jobs:
           python desktop/smoke.py server "$(cat "$RUNNER_TEMP/tiso-server-path")"
           dbus-run-session -- xvfb-run -a python desktop/smoke.py app /usr/bin/tiso
 
+      - name: Name the verified installer
+        shell: bash
+        env:
+          TISO_BUNDLE: ${{ matrix.bundle }}
+          TISO_ASSET_SUFFIX: ${{ matrix.asset_suffix }}
+          TISO_EXTENSION: ${{ matrix.extension }}
+        run: |
+          python - <<'PY'
+          import os
+          import shutil
+          import tomllib
+          from pathlib import Path
+
+          root = Path("desktop/src-tauri")
+          version = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
+          bundle = root / "target/release/bundle" / os.environ["TISO_BUNDLE"]
+          extension = os.environ["TISO_EXTENSION"]
+          installers = list(bundle.glob(f"*.{extension}"))
+          if len(installers) != 1:
+              raise SystemExit(f"Expected one .{extension} installer in {bundle}, found {len(installers)}.")
+          output = Path("installers")
+          output.mkdir(exist_ok=True)
+          shutil.copyfile(installers[0], output / f"TISO-{version}-{os.environ['TISO_ASSET_SUFFIX']}.{extension}")
+          PY
+
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
           name: tiso-${{ matrix.package }}
-          path: desktop/src-tauri/target/release/bundle/${{ matrix.bundle }}/*.${{ matrix.extension }}
+          path: installers/*.${{ matrix.extension }}
           if-no-files-found: error
 
   release:

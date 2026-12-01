@@ -107,11 +107,12 @@ jobs:
           [[ "${#apks[@]}" == 1 ]]
           version="$(jq -er .version desktop/src-tauri/tauri.android.conf.json)"
           mkdir -p installers
+          apk="installers/TISO-$version-android-arm64-x64"
           if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_TYPE" == tag ]]; then
             echo "TISO_UNSIGNED_APK=${apks[0]}" >> "$GITHUB_ENV"
-            apk="installers/TISO-Android-$version.apk"
+            apk="$apk.apk"
           else
-            apk="installers/TISO-Android-$version-preview.apk"
+            apk="$apk-preview.apk"
             cp "${apks[0]}" "$apk"
           fi
           echo "TISO_APK=$apk" >> "$GITHUB_ENV"
