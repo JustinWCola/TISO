@@ -21,7 +21,7 @@ jobs:
             package: windows-x64
             bundle: nsis
             extension: exe
-            asset_suffix: windows-x64-setup
+            asset_suffix: windows-x64
           - runner: ubuntu-22.04
             package: linux-amd64
             bundle: deb

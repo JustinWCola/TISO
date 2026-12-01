@@ -21,7 +21,7 @@ TISO 是面向中国大陆城市的**反向交通可达性分析工具**。在�
 
 从 [GitHub Releases](https://github.com/JustinWCola/TISO/releases) 下载对应平台的 x64 安装包。
 
-- **Windows** · 运行 `*-setup.exe`，安装后从开始菜单打开 TISO。
+- **Windows** · 运行 `*-windows-x64.exe`，安装后从开始菜单打开 TISO。
 - **Linux** · 在 Ubuntu 或 Debian 上使用软件安装器打开 `.deb`，或运行 `sudo apt install ./TISO-0.1.2-linux-x64.deb`，再从应用菜单打开 TISO。Linux 包使用 Ubuntu 22.04 构建。
 
 桌面版随包提供计算服务。在右上角的钥匙菜单配置高德凭据后即可使用高德底图和驾车分析。托盘可用时，关闭窗口会保留后台定时任务，可从系统托盘或应用菜单重新打开。从托盘选择「退出 TISO」会停止本地服务，Linux 也可从窗口的「TISO」菜单退出。查询记录、设置和地铁缓存保存在用户数据目录，覆盖升级会继续使用同一份数据。
@@ -101,7 +101,7 @@ npm run test:e2e
 
 ### 构建和发布桌面版
 
-发布文件按 `TISO-版本-平台-架构` 命名。Windows 安装器加 `-setup`，试装 APK 加 `-preview`。例如 `TISO-0.1.2-windows-x64-setup.exe`、`TISO-0.1.2-linux-x64.deb`、`TISO-0.1.2-android-arm64-x64.apk`。
+发布文件按 `TISO-版本-平台-架构` 命名。例如 `TISO-0.1.2-windows-x64.exe`、`TISO-0.1.2-linux-x64.deb`、`TISO-0.1.2-android-arm64-x64.apk`。试装 APK 在扩展名之前加 `-preview`。
 
 在目标系统上准备 Python 3.12、uv、Node.js 22、Rust stable 和 [Tauri 系统依赖](https://v2.tauri.app/start/prerequisites/)。下面三段命令分别从仓库根目录运行。
 
