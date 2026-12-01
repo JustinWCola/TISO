@@ -28,7 +28,7 @@ TISO 是面向中国大陆城市的**反向交通可达性分析工具**。在�
 
 ### Android 版
 
-在 [GitHub Releases](https://github.com/JustinWCola/TISO/releases) 选用 `android-v*` 的 APK。打开 App 后输入自己的 TISO HTTPS 服务地址，例如 `https://tiso.example.com`。计算、历史与定时任务由该地址上的服务处理，同一个实例内的访问者共享这些数据。
+在 [GitHub Releases](https://github.com/JustinWCola/TISO/releases) 下载 Android APK。打开 App 后输入自己的 TISO HTTPS 服务地址，例如 `https://tiso.example.com`。计算、历史与定时任务由该地址上的服务处理，同一个实例内的访问者共享这些数据。
 
 可用下面的方式准备服务。
 
@@ -133,7 +133,7 @@ Linux 把最后一行的 `nsis` 改为 `deb`。产物位于 `desktop/src-tauri/t
 - `ANDROID_KEY_ALIAS`，密钥别名。
 - `ANDROID_KEY_PASSWORD`，密钥密码。密钥库和密钥使用相同密码时填写同一个值。
 
-推送与 [Android 版本号](desktop/src-tauri/tauri.android.conf.json) 匹配的标签，例如 `android-v0.1.0`。工作流会签名并安装验证 APK，然后发布到对应的 GitHub Release。仓库的默认最新发布仍由桌面版使用。
+桌面版 Release 发布后，推送与 [Android 版本号](desktop/src-tauri/tauri.android.conf.json) 匹配的标签，例如 `android-v0.1.2`。工作流会签名并安装验证 APK，再将其添加到同版本的桌面 Release，例如 `v0.1.2`。
 
 本地试装构建需要 Node.js 22、JDK 17、Rust stable，以及 Android SDK 36 和 NDK 28.2.13676358。设置 `JAVA_HOME`、`ANDROID_HOME` 与 `NDK_HOME`，从仓库根目录执行：
 

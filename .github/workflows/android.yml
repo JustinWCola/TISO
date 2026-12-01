@@ -173,10 +173,10 @@ jobs:
         with:
           name: tiso-android
           path: installers
-      - name: Publish signed APK
+      - name: Add signed APK to the matching release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag --latest=false \
-            --title "TISO Android ${GITHUB_REF_NAME#android-v}" installers/*.apk
+          release_tag="${GITHUB_REF_NAME#android-}"
+          gh release upload "$release_tag" installers/*.apk
