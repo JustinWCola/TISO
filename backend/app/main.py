@@ -8,7 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .amap_settings import read_settings, router as amap_settings_router, routing_key
+from .amap_settings import read_settings, remote_origin, router as amap_settings_router, routing_key
 from .core.mainland import inside_mainland
 from .providers.amap import AmapProvider
 from .providers.amap_config import AmapRoutingConfig
@@ -58,6 +58,19 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="TISO", lifespan=lifespan)
 app.include_router(amap_settings_router)
+
+
+@app.middleware("http")
+async def check_remote_origin(request: Request, call_next):
+    if (
+        request.method not in {"GET", "HEAD", "OPTIONS"}
+        and (origin := remote_origin(request))
+        and request.headers.get("origin") != origin
+    ):
+        return JSONResponse(status_code=403, content={"error": {
+            "code": "invalid_origin", "message": "请从 TISO 页面发起请求", "details": {},
+        }})
+    return await call_next(request)
 
 
 def fail(status_code: int, code: str, message: str, **details):

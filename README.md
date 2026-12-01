@@ -26,6 +26,16 @@ TISO 是面向中国大陆城市的**反向交通可达性分析工具**。在�
 
 桌面版随包提供计算服务。在右上角的钥匙菜单配置高德凭据后即可使用高德底图和驾车分析。托盘可用时，关闭窗口会保留后台定时任务，可从系统托盘或应用菜单重新打开。从托盘选择「退出 TISO」会停止本地服务，Linux 也可从窗口的「TISO」菜单退出。查询记录、设置和地铁缓存保存在用户数据目录，覆盖升级会继续使用同一份数据。
 
+### Android 版
+
+在 [GitHub Releases](https://github.com/JustinWCola/TISO/releases) 选用 `android-v*` 的 APK。打开 App 后输入自己的 TISO HTTPS 服务地址，例如 `https://tiso.example.com`。计算、历史与定时任务由该地址上的服务处理，同一个实例内的访问者共享这些数据。
+
+可用下面的方式准备服务。
+
+1. 在部署 TISO 的机器上，给 `http://127.0.0.1:8080` 配置仅授权用户可访问的 HTTPS 反向代理。代理须保留原始 `Host`，并对 SSE 关闭响应缓冲。手机需要信任证书并能连到该地址。
+2. 在 Compose 的 `.env` 设置 `TISO_PUBLIC_ORIGIN=https://tiso.example.com`。填写完整的 HTTPS 来源，可以包含端口，路径和末尾斜杠省略。运行 `docker compose up --build -d --wait`。
+3. 在 App 里输入同一个地址。用 Android 的返回操作可以回到连接页更换地址。若高德 JS Key 启用了域名白名单，放行该域名。已保存的高德密钥只能从服务所在设备的本地 TISO 页面查看。
+
 ### Docker Compose
 
 在装有 Docker Compose 的机器上运行以下命令。
@@ -113,6 +123,27 @@ npm run build -- --bundles nsis -- --locked
 Linux 把最后一行的 `nsis` 改为 `deb`。产物位于 `desktop/src-tauri/target/release/bundle/`。
 
 在 GitHub Actions 手动运行 **Desktop** 可构建两个平台的试装包。正式发布时先更新 [桌面版本号](desktop/src-tauri/Cargo.toml) 和对应的 Cargo 锁文件，再推送匹配的版本标签，例如 `v0.1.0`。两端通过安装和离线启动检查后，工作流会把安装包发布到同一个 GitHub Release。发布构建无需高德 Key。
+
+### 构建和发布 Android 版
+
+在 GitHub Actions 手动运行 **Android** 可在构建产物中下载试装 APK。试装包使用调试签名。正式发布前，在仓库的 Actions Secrets 配置以下四项，并备份签名密钥。后续版本使用同一把密钥签名，用户才能覆盖升级。
+
+- `ANDROID_KEYSTORE_BASE64`，APK 签名用 JKS 或 PKCS12 文件的 Base64 内容。
+- `ANDROID_KEYSTORE_PASSWORD`，密钥库密码。
+- `ANDROID_KEY_ALIAS`，密钥别名。
+- `ANDROID_KEY_PASSWORD`，密钥密码。密钥库和密钥使用相同密码时填写同一个值。
+
+推送与 [Android 版本号](desktop/src-tauri/tauri.android.conf.json) 匹配的标签，例如 `android-v0.1.0`。工作流会签名并安装验证 APK，然后发布到对应的 GitHub Release。仓库的默认最新发布仍由桌面版使用。
+
+本地试装构建需要 Node.js 22、JDK 17、Rust stable，以及 Android SDK 36 和 NDK 28.2.13676358。设置 `JAVA_HOME`、`ANDROID_HOME` 与 `NDK_HOME`，从仓库根目录执行：
+
+```sh
+rustup target add aarch64-linux-android x86_64-linux-android
+npm ci --prefix desktop
+bash desktop/build-android.sh --debug
+```
+
+APK 位于 `desktop/src-tauri/gen/android/app/build/outputs/apk/`。
 
 <details>
 <summary>环境变量与部署细节</summary>

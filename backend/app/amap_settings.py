@@ -81,7 +81,15 @@ def store_settings(settings: AmapSettings) -> None:
         temp.unlink(missing_ok=True)
 
 
-def local_origin(request: Request) -> str:
+def remote_origin(request: Request) -> str | None:
+    origin = f"https://{request.url.netloc}"
+    # The HTTPS reverse proxy preserves Host and may connect upstream over HTTP.
+    return origin if origin == os.getenv("TISO_PUBLIC_ORIGIN") else None
+
+
+def browser_origin(request: Request, *, allow_remote: bool = False) -> str:
+    if allow_remote and (origin := remote_origin(request)):
+        return origin
     if request.url.hostname not in {"127.0.0.1", "localhost", "::1"}:
         raise HTTPException(403, "高德本地设置仅可从本机回环地址使用")
     return f"{request.url.scheme}://{request.url.netloc}"
@@ -95,7 +103,7 @@ async def get_settings(request: Request, response: Response):
 
 @router.post("/api/v1/settings/amap/reveal", include_in_schema=False)
 async def reveal_credential(selection: CredentialReveal, request: Request, response: Response):
-    if (request.headers.get("origin") != local_origin(request)
+    if (request.headers.get("origin") != browser_origin(request)
             or request.headers.get("sec-fetch-site", "same-origin") != "same-origin"):
         raise HTTPException(403, "请从本机 TISO 页面查看密钥")
     settings = request.app.state.amap_settings
@@ -106,7 +114,7 @@ async def reveal_credential(selection: CredentialReveal, request: Request, respo
 
 @router.post("/api/v1/settings/amap")
 async def update_settings(settings: AmapSettings, request: Request, response: Response):
-    if request.headers.get("origin") != local_origin(request):
+    if request.headers.get("origin") != browser_origin(request, allow_remote=True):
         raise HTTPException(403, "请从 TISO 页面保存高德设置")
     state = request.app.state
     if state.jobs.active and not state.jobs.active.done():
@@ -132,7 +140,7 @@ async def update_settings(settings: AmapSettings, request: Request, response: Re
 
 @router.get("/_AMapService/{path:path}")
 async def proxy_amap(path: str, request: Request):
-    origin = local_origin(request)
+    origin = browser_origin(request, allow_remote=True)
     if (request.headers.get("sec-fetch-site") != "same-origin"
             or request.headers.get("origin", origin) != origin
             or request.headers.get("sec-fetch-mode") == "navigate"):
@@ -183,9 +191,9 @@ async def proxy_amap(path: str, request: Request):
 
 @router.post("/api/v1/places/reverse")
 async def reverse_place(point: Destination, request: Request):
-    if (request.headers.get("origin") != local_origin(request)
+    if (request.headers.get("origin") != browser_origin(request, allow_remote=True)
             or request.headers.get("sec-fetch-site", "same-origin") != "same-origin"):
-        raise HTTPException(403, "请从本机 TISO 页面识别地点")
+        raise HTTPException(403, "请从 TISO 页面识别地点")
     state = request.app.state
     key = routing_key(state.amap_settings)
     if not key:

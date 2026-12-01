@@ -1,0 +1,31 @@
+:root {
+  color-scheme: light;
+  font: 16px system-ui, sans-serif;
+  color: #17191d;
+  background: #f0f1f3;
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  align-items: center;
+}
+main {
+  width: min(100% - 48px, 360px);
+  margin: 32px auto;
+}
+h1 { margin: 12px 0 30px; font-size: 2rem; }
+form { display: grid; gap: 12px; }
+label { font-weight: 600; }
+input, button {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 50px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font: inherit;
+}
+input { border: 1px solid #8b9099; background: #fff; color: inherit; }
+button { border: 0; background: #17191d; color: #fff; font-weight: 650; }
+p { margin: 0; color: #9f2525; }

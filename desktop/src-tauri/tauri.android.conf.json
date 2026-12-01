@@ -1,0 +1,24 @@
+{
+  "identifier": "com.justinwcola.tiso.mobile",
+  "version": "0.1.0",
+  "build": {
+    "frontendDist": "android-ui"
+  },
+  "app": {
+    "windows": [{
+      "label": "main",
+      "title": "TISO",
+      "url": "index.html"
+    }],
+    "security": {
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
+    }
+  },
+  "bundle": {
+    "targets": "all",
+    "resources": [],
+    "android": {
+      "minSdkVersion": 24
+    }
+  }
+}

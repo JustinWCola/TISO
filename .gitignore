@@ -15,3 +15,5 @@ dist/
 /desktop/src-tauri/gen/
 /desktop/src-tauri/tiso-server/
 /desktop/build/
+*.jks
+*.keystore

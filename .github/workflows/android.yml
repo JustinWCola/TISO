@@ -1,0 +1,165 @@
+name: Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/android.yml'
+      - 'assets/tiso-logo.svg'
+      - 'desktop/build-android.sh'
+      - 'desktop/smoke-android.sh'
+      - 'desktop/android/**'
+      - 'desktop/package*.json'
+      - 'desktop/src-tauri/**'
+    tags: ['android-v*']
+  pull_request:
+    paths:
+      - '.github/workflows/android.yml'
+      - 'assets/tiso-logo.svg'
+      - 'desktop/build-android.sh'
+      - 'desktop/smoke-android.sh'
+      - 'desktop/android/**'
+      - 'desktop/package*.json'
+      - 'desktop/src-tauri/**'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      NDK_VERSION: '28.2.13676358'
+      BUILD_TOOLS: '36.0.0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+
+      - name: Check release configuration
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          version="$(jq -er .version desktop/src-tauri/tauri.android.conf.json)"
+          if [[ "$GITHUB_REF_NAME" != "android-v$version" ]]; then
+            echo "::error::Expected Android tag android-v$version."
+            exit 1
+          fi
+          for secret in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [[ -z "${!secret}" ]]; then
+              echo "::error::Missing Android signing secret $secret."
+              exit 1
+            fi
+          done
+
+      - name: Install Android and Rust build targets
+        run: |
+          sdkmanager 'platform-tools' 'platforms;android-36' "build-tools;$BUILD_TOOLS" "ndk;$NDK_VERSION"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+          rustup update stable
+          rustup default stable
+          rustup target add aarch64-linux-android x86_64-linux-android
+
+      - name: Build APK
+        run: |
+          npm ci --prefix desktop
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_TYPE" == tag ]]; then
+            bash desktop/build-android.sh
+          else
+            bash desktop/build-android.sh --debug
+          fi
+
+      - name: Locate APK
+        run: |
+          shopt -s nullglob
+          apks=(desktop/src-tauri/gen/android/app/build/outputs/apk/universal/*/*.apk)
+          [[ "${#apks[@]}" == 1 ]]
+          version="$(jq -er .version desktop/src-tauri/tauri.android.conf.json)"
+          mkdir -p installers
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_TYPE" == tag ]]; then
+            echo "TISO_UNSIGNED_APK=${apks[0]}" >> "$GITHUB_ENV"
+            apk="installers/TISO-Android-$version.apk"
+          else
+            apk="installers/TISO-Android-$version-preview.apk"
+            cp "${apks[0]}" "$apk"
+          fi
+          echo "TISO_APK=$apk" >> "$GITHUB_ENV"
+
+      - name: Sign the release APK
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          umask 077
+          keystore="$(mktemp "$RUNNER_TEMP/tiso-keystore.XXXXXX")"
+          trap 'rm -f "$keystore"' EXIT
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" sign \
+            --ks "$keystore" --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
+            --out "$TISO_APK" "$TISO_UNSIGNED_APK"
+
+      - name: Verify APK signature and supported architectures
+        run: |
+          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify "$TISO_APK"
+          unzip -Z1 "$TISO_APK" > "$RUNNER_TEMP/tiso-apk-entries"
+          grep -Fx 'lib/arm64-v8a/libtiso_lib.so' "$RUNNER_TEMP/tiso-apk-entries"
+          grep -Fx 'lib/x86_64/libtiso_lib.so' "$RUNNER_TEMP/tiso-apk-entries"
+
+      - name: Enable Android emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | \
+            sudo tee /etc/udev/rules.d/99-tiso-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Test the installed APK
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: bash desktop/smoke-android.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tiso-android
+          path: installers/*.apk
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tiso-android
+          path: installers
+      - name: Publish signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest=false \
+            --title "TISO Android ${GITHUB_REF_NAME#android-v}" installers/*.apk
